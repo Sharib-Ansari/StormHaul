@@ -151,8 +151,16 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
 .venv
+
+# Frontend (Node / Vite)
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
 env/
 venv/
 ENV/
