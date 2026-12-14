@@ -12,7 +12,11 @@ from datetime import datetime
 import httpx
 from django.conf import settings
 
-from apps.routing.exceptions import ProviderConfigError, ProviderError
+from apps.routing.exceptions import (
+    ProviderConfigError,
+    ProviderError,
+    RouteNotFoundError,
+)
 from apps.routing.providers.here import fetch_here_truck_routes
 from apps.routing.providers.tomtom import fetch_tomtom_truck_routes
 from apps.routing.services.checkpoints import (
@@ -112,10 +116,10 @@ def fetch_verified_truck_routes(
     collected_routes = deduplicate_routes(collected_routes, max_routes=3)
 
     # Step 2: Trigger HERE fallback if TomTom failed or produced fewer than 3 verified routes.
+    here_configured = bool(getattr(settings, "HERE_API_KEY", ""))
     needs_fallback = (tomtom_error is not None) or (len(collected_routes) < 3)
     if needs_fallback:
-        here_configured = bool(getattr(settings, "HERE_API_KEY", ""))
-        if here_configured or tomtom_error is not None:
+        if here_configured:
             try:
                 here_res = fetch_here_truck_routes(
                     origin=origin,
@@ -133,17 +137,36 @@ def fetch_verified_truck_routes(
                 notices.extend(here_res["rejected_reasons"])
             except ProviderError as exc:
                 here_error = exc
-                # Only surface HERE missing-key error if TomTom also produced 0 routes.
-                if not collected_routes or not isinstance(exc, ProviderConfigError):
-                    notices.append(f"HERE truck-routing fallback unavailable: {exc.message}")
+                notices.append(f"HERE truck-routing fallback unavailable: {exc.message}")
+        elif tomtom_error is not None:
+            here_error = ProviderConfigError(
+                provider="here",
+                message="HERE truck-routing fallback is not configured (HERE_API_KEY unset in backend/.env).",
+            )
 
-    # Step 3: If zero verified routes exist, raise an actionable provider error.
+    # Step 3: If zero verified routes exist, raise an actionable, cleanly categorized error.
     if not collected_routes:
+        if isinstance(tomtom_error, RouteNotFoundError):
+            fallback_note = None
+            if isinstance(here_error, ProviderConfigError):
+                fallback_note = here_error.message
+            elif here_error is not None:
+                fallback_note = f"HERE fallback status: {here_error.message}"
+            raise RouteNotFoundError(
+                provider="tomtom",
+                message=tomtom_error.message,
+                error_code=tomtom_error.error_code,
+                status_code=tomtom_error.status_code,
+                fallback_note=fallback_note,
+            )
+
         if tomtom_error and here_error:
             raise ProviderError(
-                provider="tomtom+here",
+                provider="tomtom+here" if here_configured else tomtom_error.provider,
                 status_code=tomtom_error.status_code,
-                message=f"{tomtom_error.message} Fallback error: {here_error.message}",
+                message=tomtom_error.message,
+                error_code=tomtom_error.error_code,
+                fallback_note=here_error.message,
             )
         if tomtom_error:
             raise tomtom_error

@@ -85,3 +85,8 @@ Computes up to 3 verified truck routes, resamples checkpoints at `10 / 25 / 50` 
 - `attributions`: Provider copyright & CC BY 4.0 attribution strings.
 - `routes[*]`: Ordered routes with `rank`, `is_safe_eligible`, `is_recommended`, GeoJSON `geometry`, `summary` (miles by risk level, `average_risk_score`, `duration_seconds`, `eta`), and `checkpoints[*]`.
 - `heatmap`: `{ "start_time", "hours": [0..48], "points": [[lng, lat], ...], "weights": [[0.00|0.25|0.50|0.75|1.00|null, ...]], "out_of_horizon_hours": [...] }`.
+
+### Error Responses (`POST /api/routes/analyze/`)
+- `400 Bad Request`: Validation error (invalid interval, weight, departure window, or identical endpoints).
+- `422 Unprocessable Entity`: `NO_ROUTE_FOUND` or `ROUTING_COVERAGE_LIMITATION` (e.g., origin and destination separated by oceans or outside routable coverage). Includes `detail`, `provider`, `error_code`, and optional `fallback_note` if HERE fallback is unconfigured.
+- `502 Bad Gateway` / `503 Service Unavailable` / `504 Gateway Timeout`: Authentication failure (`TOMTOM_AUTH_ERROR` / `HERE_AUTH_ERROR`), missing keys (`PROVIDER_NOT_CONFIGURED`), or upstream timeout (`UPSTREAM_TIMEOUT`).

@@ -65,6 +65,46 @@ def test_geocode_endpoint_validates_query_and_limit() -> None:
     assert api_client.get("/api/geocode/?q=Chicago&limit=99").status_code == 400
 
 
+def test_geocode_search_disambiguates_ambiguous_us_state_and_country_labels() -> None:
+    cache.clear()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "address": {
+                            "freeformAddress": "China, ME",
+                            "countrySubdivision": "ME",
+                            "countrySubdivisionName": "Maine",
+                            "country": "United States",
+                            "countryCode": "US",
+                        },
+                        "position": {"lat": 44.4787, "lon": -69.517},
+                    },
+                    {
+                        "address": {
+                            "freeformAddress": "Bengaluru, Karnataka",
+                            "country": "India",
+                            "countryCode": "IN",
+                        },
+                        "position": {"lat": 12.9716, "lon": 77.5946},
+                    },
+                ]
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with override_settings(TOMTOM_API_KEY="fake-tomtom-key"):
+        res = geocode_search("China", limit=5, http_client=client)
+
+    assert res["results"][0]["label"] == "China, Maine, USA"
+    assert res["results"][0]["country"] == "US"
+    assert res["results"][1]["label"] == "Bengaluru, Karnataka, India"
+    assert res["results"][1]["country"] == "IN"
+
+
 def test_geocode_timeout_returns_504(monkeypatch) -> None:
     cache.clear()
 

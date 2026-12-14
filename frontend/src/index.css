@@ -1,1 +1,28 @@
 @import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* Style MapLibre popups cleanly for the dark dispatch dashboard */
+.stormhaul-popup .maplibregl-popup-content {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+}
+
+.stormhaul-popup .maplibregl-popup-tip {
+  border-top-color: #0f172a;
+  border-bottom-color: #0f172a;
+}
+
+.stormhaul-popup .maplibregl-popup-close-button {
+  color: #94a3b8;
+  font-size: 1rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.stormhaul-popup .maplibregl-popup-close-button:hover {
+  color: #ffffff;
+  background: transparent;
+}

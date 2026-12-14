@@ -87,10 +87,14 @@ class RouteAnalyzeView(APIView):
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except ProviderError as exc:
-            return Response(
-                {"detail": exc.message, "provider": exc.provider},
-                status=exc.status_code,
-            )
+            error_body = {
+                "detail": exc.message,
+                "provider": exc.provider,
+                "error_code": exc.error_code,
+            }
+            if exc.fallback_note:
+                error_body["fallback_note"] = exc.fallback_note
+            return Response(error_body, status=exc.status_code)
 
         if (
             haversine_miles(
@@ -112,9 +116,13 @@ class RouteAnalyzeView(APIView):
                 checkpoint_interval_miles=int(validated["checkpoint_interval_miles"]),
             )
         except ProviderError as exc:
-            return Response(
-                {"detail": exc.message, "provider": exc.provider},
-                status=exc.status_code,
-            )
+            error_body = {
+                "detail": exc.message,
+                "provider": exc.provider,
+                "error_code": exc.error_code,
+            }
+            if exc.fallback_note:
+                error_body["fallback_note"] = exc.fallback_note
+            return Response(error_body, status=exc.status_code)
 
         return Response(analysis, status=status.HTTP_200_OK)

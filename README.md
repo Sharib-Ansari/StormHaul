@@ -2,7 +2,7 @@
 
 An intelligent weather-aware truck routing platform built with **React (JavaScript + JSX + Vite)** and **Django 5.2 LTS (Django REST Framework)** that helps truck drivers evaluate route weather risk, load-weight rules, and travel time.
 
-> **Current Implementation Status:** **Phase 3 Complete** (Backend Geocoding, TomTom + HERE Truck Routing, Open-Meteo Weather Client, Corridor Heatmap Builder, and REST Endpoints). Interactive MapLibre UI and deployment are scheduled in Phases 4–5.
+> **Current Implementation Status:** **Phase 4 Complete** (Interactive MapLibre GL JS Map, 0–48h Weather Heatmap Slider, TomTom Autocomplete, Route Comparison Cards, Checkpoint Popups, and Safety Gate Warnings). Final end-to-end polish, interview prep docs, and deployment are scheduled in Phase 5.
 
 ---
 
@@ -13,15 +13,17 @@ An intelligent weather-aware truck routing platform built with **React (JavaScri
   - `GET /api/geocode/` — TomTom Search autocomplete proxy with 24h `LocMemCache` (keys stay server-side).
   - `POST /api/routes/analyze/` — TomTom primary truck routing (`travelMode=truck`, `sectionType=travelMode` validation) + HERE Routing API v8 truck fallback, route deduplication, `10/25/50` mile checkpoints, Open-Meteo multi-coordinate `GET` forecasts (`rain + showers` + separate `snowfall` + interpolated `wind_speed_10m`), exact risk/load rules, `No Travel` / `Unknown` safety gates, and separate `0–48h` corridor heatmap matrix.
 - **React + JavaScript + Vite + Tailwind Frontend (`frontend/`):**
-  - Fetch helper (`src/api/client.js`) reading `VITE_API_BASE_URL`.
-  - Live Health Check status view (`src/App.jsx`) displaying Django/Python versions and provider readiness (map & trip UI coming in Phase 4).
+  - Location autocomplete inputs (`LocationInput.jsx`) querying `GET /api/geocode/`.
+  - Trip configuration form (`TripForm.jsx`) with validation for origin/destination, departure time, cargo load weight (lbs), and `10 / 25 / 50` mile intervals.
+  - Ranked route comparison cards (`RouteList.jsx`), `No Travel` / `Unknown` safety banners (`SafetyBanner.jsx`), and checkpoint breakdown table (`CheckpointDrawer.jsx`).
+  - Interactive MapLibre GL JS WebGL map (`StormMap.jsx`) displaying routes, color-coded checkpoints, interactive popups, and the `0–48h` corridor heatmap slider (`HeatmapSlider.jsx`) with Play/Pause animation and `Unknown` separation.
 
 ---
 
 ## Tech Stack
 
 - **Backend:** Python 3.13, Django 5.2 LTS, Django REST Framework, `httpx`, `django-cors-headers`, `python-dotenv`, `pytest`, `pytest-django`
-- **Frontend:** React 19, JavaScript (JSX), Vite, Tailwind CSS, Vitest, React Testing Library
+- **Frontend:** React 19, JavaScript (JSX), Vite, Tailwind CSS, MapLibre GL JS, Lucide Icons, Vitest, React Testing Library
 
 ---
 

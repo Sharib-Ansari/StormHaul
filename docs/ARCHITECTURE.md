@@ -1,4 +1,4 @@
-# StormHaul Architecture (Phases 1–3)
+# StormHaul Architecture (Phases 1–4)
 
 ## 1. Architectural Pattern: React SPA + Django Backend-for-Frontend (BFF)
 
@@ -38,6 +38,19 @@ StormHaul separates the user interface (**React + JavaScript + Vite**) from exte
 | `backend/apps/routing/services/ranking.py` | Enforces `is_safe_eligible = (no_travel_miles == 0 and unknown_miles == 0)` and sorts eligible routes by the 4 assessment priorities. |
 | `backend/apps/routing/services/heatmap.py` | Builds a deduplicated corridor grid and `0–48h` departure-relative intensity matrix (`0.00..1.00`, `None` for `Unknown`). |
 | `backend/apps/routing/services/analyzer.py` | Orchestrates routing $\rightarrow$ checkpoints $\rightarrow$ weather $\rightarrow$ risk $\rightarrow$ ranking $\rightarrow$ heatmap. |
+
+---
+
+## 3. Frontend Component Responsibilities (Phase 4)
+
+| File | Responsibility |
+| :--- | :--- |
+| `frontend/src/api/client.js` | Centralizes typed-free JS `fetch()` calls (`/api/health/`, `/api/geocode/`, `/api/routes/analyze/`) with `AbortSignal`. |
+| `frontend/src/App.jsx` | Coordinates top-level React state (`analysis`, `selectedRouteId`, `sliderHour`, `isPlaying`, `focusedCheckpoint`). |
+| `frontend/src/components/LocationInput.jsx` & `TripForm.jsx` | Debounced TomTom autocomplete, form validation, cargo weight input, and `10 / 25 / 50` mile interval selector. |
+| `frontend/src/components/SafetyBanner.jsx` & `RouteList.jsx` | Displays `RECOMMENDED`, `NO_SAFE_ROUTE`, `INSUFFICIENT_FORECAST_COVERAGE`, and per-route risk/distance metrics. |
+| `frontend/src/components/StormMap.jsx` & `HeatmapSlider.jsx` | Renders MapLibre GL JS GeoJSON routes, checkpoints/popups, and the `0–48h` corridor heatmap overlay. |
+| `frontend/src/components/CheckpointDrawer.jsx` & `AttributionFooter.jsx` | Scrollable checkpoint table and required CARTO/OSM/TomTom/HERE/Open-Meteo attributions. |
 
 ---
 

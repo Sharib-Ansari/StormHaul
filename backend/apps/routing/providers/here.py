@@ -9,6 +9,7 @@ Limitations documented per Phase 0:
 """
 
 from datetime import datetime, timezone
+import logging
 
 import httpx
 from django.conf import settings
@@ -17,8 +18,11 @@ from apps.routing.exceptions import (
     ProviderConfigError,
     ProviderTimeoutError,
     ProviderUpstreamError,
+    RouteNotFoundError,
 )
 from apps.routing.providers.flexpolyline import decode_flexpolyline
+
+logger = logging.getLogger(__name__)
 
 HERE_ROUTING_URL = "https://router.hereapi.com/v8/routes"
 METERS_PER_MILE = 1609.344
@@ -173,16 +177,41 @@ def fetch_here_truck_routes(
         response.raise_for_status()
         payload = response.json()
     except httpx.TimeoutException as exc:
+        logger.warning("HERE routing request timed out.")
         raise ProviderTimeoutError(
             provider="here",
             message="HERE routing request timed out.",
         ) from exc
     except httpx.HTTPStatusError as exc:
+        status_code = exc.response.status_code
+        detail = ""
+        try:
+            detail = str(exc.response.json().get("title") or "")
+        except ValueError:
+            pass
+        logger.warning("HERE routing HTTP %s: %s", status_code, detail or "no detail")
+        if status_code in (401, 403):
+            raise ProviderUpstreamError(
+                provider="here",
+                message="HERE routing authentication failed. Check HERE_API_KEY in backend/.env.",
+                error_code="HERE_AUTH_ERROR",
+            ) from exc
+        if status_code in (400, 422) and "route" in detail.lower():
+            raise RouteNotFoundError(
+                provider="here",
+                message=(
+                    "No valid truck route could be found between these locations. "
+                    "They may not be connected by a routable road network or may be "
+                    "outside supported routing coverage."
+                ),
+                error_code="NO_ROUTE_FOUND",
+            ) from exc
         raise ProviderUpstreamError(
             provider="here",
-            message=f"HERE routing failed with HTTP {exc.response.status_code}.",
+            message=f"HERE routing service failed (HTTP {status_code}).",
         ) from exc
     except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("HERE routing returned an invalid response: %s", type(exc).__name__)
         raise ProviderUpstreamError(
             provider="here",
             message="HERE routing returned an invalid response.",

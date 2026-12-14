@@ -279,3 +279,56 @@ def test_selector_deduplicates_overlapping_tomtom_and_here_routes() -> None:
     assert res["routing_provider_used"] == "tomtom+here"
     assert len(res["routes"]) == 3
     assert res["route_count_notice"] is None
+
+
+def test_tomtom_no_route_found_translates_to_friendly_error_with_fallback_note() -> None:
+    from apps.routing.exceptions import RouteNotFoundError
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={
+                "detailedError": {
+                    "code": "NO_ROUTE_FOUND",
+                    "message": "Origin and destination have different Products",
+                }
+            },
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with override_settings(TOMTOM_API_KEY="secret-tt-key", HERE_API_KEY=""):
+        with pytest.raises(RouteNotFoundError) as exc_info:
+            fetch_verified_truck_routes(
+                origin={"lat": 15.3, "lng": 75.7},
+                destination={"lat": 44.48, "lng": -69.52},
+                departure_time=datetime(2026, 12, 14, 8, 0, tzinfo=timezone.utc),
+                http_client=client,
+            )
+
+    err = exc_info.value
+    assert err.status_code == 422
+    assert err.error_code == "NO_ROUTE_FOUND"
+    assert "No valid truck route could be found" in err.message
+    assert "HERE truck-routing fallback is not configured" in (err.fallback_note or "")
+    assert "secret-tt-key" not in err.message
+
+
+def test_tomtom_auth_failure_reports_clear_auth_error() -> None:
+    from apps.routing.exceptions import ProviderUpstreamError
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"detailedError": {"message": "Forbidden: invalid key"}})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with override_settings(TOMTOM_API_KEY="bad-key"):
+        with pytest.raises(ProviderUpstreamError) as exc_info:
+            fetch_tomtom_truck_routes(
+                origin={"lat": 41.8781, "lng": -87.6298},
+                destination={"lat": 43.0389, "lng": -87.9065},
+                departure_time=datetime(2026, 12, 14, 8, 0, tzinfo=timezone.utc),
+                http_client=client,
+            )
+
+    assert exc_info.value.error_code == "TOMTOM_AUTH_ERROR"
+    assert "authentication failed" in exc_info.value.message
+    assert "bad-key" not in exc_info.value.message

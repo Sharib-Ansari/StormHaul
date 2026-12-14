@@ -10,6 +10,7 @@ Important design constraints:
 """
 
 from datetime import datetime, timezone
+import logging
 
 import httpx
 from django.conf import settings
@@ -18,7 +19,10 @@ from apps.routing.exceptions import (
     ProviderConfigError,
     ProviderTimeoutError,
     ProviderUpstreamError,
+    RouteNotFoundError,
 )
+
+logger = logging.getLogger(__name__)
 
 TOMTOM_ROUTING_BASE_URL = "https://api.tomtom.com/routing/1/calculateRoute"
 METERS_PER_MILE = 1609.344
@@ -214,26 +218,91 @@ def fetch_tomtom_truck_routes(
         response.raise_for_status()
         payload = response.json()
     except httpx.TimeoutException as exc:
+        logger.warning("TomTom routing request timed out.")
         raise ProviderTimeoutError(
             provider="tomtom",
-            message="TomTom routing request timed out.",
+            message="TomTom routing request timed out. Please retry shortly.",
         ) from exc
     except httpx.HTTPStatusError as exc:
+        status_code = exc.response.status_code
+        detailed_code = ""
         detail = ""
         try:
             err_json = exc.response.json()
-            detail = (
-                err_json.get("detailedError", {}).get("message")
-                or err_json.get("error", {}).get("description")
+            detailed_err = err_json.get("detailedError") or {}
+            detailed_code = str(detailed_err.get("code") or "")
+            detail = str(
+                detailed_err.get("message")
+                or (err_json.get("error") or {}).get("description")
                 or ""
             )
         except ValueError:
-            detail = ""
-        msg = f"TomTom routing failed with HTTP {exc.response.status_code}"
-        if detail:
-            msg = f"{msg}: {detail}"
-        raise ProviderUpstreamError(provider="tomtom", message=msg) from exc
+            pass
+
+        # Log sanitized technical diagnostics without exposing API keys or URL query strings.
+        logger.warning(
+            "TomTom routing HTTP %s (code=%s): %s",
+            status_code,
+            detailed_code or "unknown",
+            detail or "no detail",
+        )
+
+        lower_detail = detail.lower()
+        upper_code = detailed_code.upper()
+
+        if status_code in (401, 403) and (
+            "key" in lower_detail
+            or "auth" in lower_detail
+            or "forbidden" in lower_detail
+            or status_code == 401
+        ):
+            raise ProviderUpstreamError(
+                provider="tomtom",
+                message=(
+                    "TomTom routing authentication failed. Verify TOMTOM_API_KEY "
+                    "and Routing API permissions in backend/.env."
+                ),
+                error_code="TOMTOM_AUTH_ERROR",
+            ) from exc
+
+        if (
+            upper_code == "NO_ROUTE_FOUND"
+            or "no_route_found" in lower_detail
+            or "no valid route" in lower_detail
+            or "different products" in lower_detail
+        ):
+            raise RouteNotFoundError(
+                provider="tomtom",
+                message=(
+                    "No valid truck route could be found between these locations. "
+                    "They may not be connected by a routable road network or may be "
+                    "outside supported routing coverage."
+                ),
+                error_code="NO_ROUTE_FOUND",
+            ) from exc
+
+        if (
+            upper_code in ("MAP_MATCHING_FAILURE", "OUT_OF_COVERAGE")
+            or "outside" in lower_detail
+            or "coverage" in lower_detail
+            or "map" in lower_detail
+        ):
+            raise RouteNotFoundError(
+                provider="tomtom",
+                message=(
+                    "One or both locations appear to be outside supported truck "
+                    "routing coverage."
+                ),
+                error_code="ROUTING_COVERAGE_LIMITATION",
+            ) from exc
+
+        raise ProviderUpstreamError(
+            provider="tomtom",
+            message=f"TomTom routing service failed (HTTP {status_code}).",
+            error_code="UPSTREAM_SERVICE_ERROR",
+        ) from exc
     except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("TomTom routing returned an invalid response: %s", type(exc).__name__)
         raise ProviderUpstreamError(
             provider="tomtom",
             message="TomTom routing returned an invalid response.",
