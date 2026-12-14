@@ -1,36 +1,47 @@
-# StormHaul Architecture (Phase 1 Baseline)
+# StormHaul Architecture (Phases 1–3)
 
 ## 1. Architectural Pattern: React SPA + Django Backend-for-Frontend (BFF)
 
-StormHaul separates the user interface (**React + JavaScript + Vite**) from data fetching and business rules (**Django 5.2 LTS + Django REST Framework**):
+StormHaul separates the user interface (**React + JavaScript + Vite**) from external API calls, geospatial resampling, and risk rules (**Django 5.2 LTS + Django REST Framework**):
 
 ```text
-+-----------------------------------+          HTTP / JSON (CORS)         +-------------------------------------+
-|   React Frontend (localhost:5173) |  ------------------------------->   |   Django REST API (localhost:8000)  |
-|   - src/api/client.ts             |  <-------------------------------   |   - config/settings.py (CORS, env)  |
-|   - src/App.tsx                   |     GET /api/health/ (200 OK)       |   - apps/routing/views.py           |
-+-----------------------------------+                                     +-------------------------------------+
++----------------------------------+         HTTP / JSON (CORS)        +------------------------------------------+
+|  React Frontend (localhost:5173) |  ------------------------------>  |  Django REST API (localhost:8000)        |
+|  - src/api/client.js             |  <------------------------------  |  - apps/geocoding/client.py (TomTom)     |
+|  - src/App.jsx                   |   /api/health, /geocode, /analyze |  - apps/routing/providers/ (TomTom/HERE) |
++----------------------------------+                                   |  - apps/routing/services/ (Weather/Risk) |
+                                                                       +------------------------------------------+
+                                                                              |                     |
+                                                                              v                     v
+                                                                     TomTom / HERE APIs     Open-Meteo API
 ```
 
 ### Why Use a BFF Architecture?
 1. **API Key Security:** Secret keys (`TOMTOM_API_KEY`, `HERE_API_KEY`) stay exclusively on the Django server (`backend/.env`). Browser JavaScript never sees them.
-2. **Testability:** Business logic (risk thresholds, load-weight overrides, route ranking) lives in deterministic Python modules tested independently of the UI.
-3. **Stateless Caching:** Django uses `LocMemCache` for short-lived API response caching without needing an external database or Redis server.
+2. **Testability:** Checkpoint math, weather alignment, risk thresholds, and ranking live in deterministic Python modules tested independently with mocked HTTP fixtures.
+3. **Stateless Caching:** Django uses `LocMemCache` (e.g., 24h geocode caching) without needing an external PostgreSQL or Redis server.
 
 ---
 
-## 2. Phase 1 Module Responsibilities
+## 2. Backend Module Responsibilities (Phases 1–3)
 
 | File | Responsibility |
 | :--- | :--- |
-| `backend/config/settings.py` | Loads `.env`, enforces `SECRET_KEY` when `DEBUG=False`, configures CORS, DRF throttling, and `LocMemCache`. |
-| `backend/config/urls.py` | Routes `/api/*` requests to `apps.routing.urls`. |
-| `backend/apps/routing/views.py` | Implements `HealthCheckView` (`GET /api/health/`), returning status metadata and boolean `configured` flags for providers. |
-| `frontend/src/api/client.js` | Reads `VITE_API_BASE_URL` and executes `fetch()` calls with `AbortSignal` support. |
-| `frontend/src/App.jsx` | Manages `loading` / `connected` / `error` UI states using React hooks (`useState`, `useEffect`) and renders live backend health details. |
+| `backend/config/settings.py` | Loads `.env`, enforces `SECRET_KEY` when `DEBUG=False`, configures CORS, DRF throttling, `LocMemCache`, and server-only provider keys. |
+| `backend/apps/geocoding/client.py` | Calls TomTom Search API (`typeahead=true`), caches results, and returns `{ label, lat, lng }`. |
+| `backend/apps/routing/providers/tomtom.py` | Primary `travelMode=truck` routing (`maxAlternatives=2`), inspects `sectionType=travelMode` sections and rejects `"other"` segments. |
+| `backend/apps/routing/providers/here.py` | Fallback HERE Routing v8 (`transportMode=truck`, `alternatives=2`), decodes Flexible Polylines (`flexpolyline.py`), extracts `spans` timing anchors. |
+| `backend/apps/routing/providers/selector.py` | Coordinates primary + fallback routing, deduplicates overlapping corridors, and produces honest notices if `< 3` truck routes exist. |
+| `backend/apps/routing/services/checkpoints.py` | Resamples polylines every `10/25/50` miles, aligns Haversine curves to provider road distance, and interpolates piecewise ETAs. |
+| `backend/apps/routing/services/weather.py` | Calls Open-Meteo via multi-coordinate `GET` batches of `40`, normalizes units (`mph`, `inch`), and aligns instantaneous wind vs. preceding-hour precipitation to ETAs. |
+| `backend/apps/routing/services/risk_engine.py` | Sums `rain + showers`, keeps `snowfall` separate, applies cargo-weight overrides, preserves `Unknown` for missing values, and totals route miles. |
+| `backend/apps/routing/services/ranking.py` | Enforces `is_safe_eligible = (no_travel_miles == 0 and unknown_miles == 0)` and sorts eligible routes by the 4 assessment priorities. |
+| `backend/apps/routing/services/heatmap.py` | Builds a deduplicated corridor grid and `0–48h` departure-relative intensity matrix (`0.00..1.00`, `None` for `Unknown`). |
+| `backend/apps/routing/services/analyzer.py` | Orchestrates routing $\rightarrow$ checkpoints $\rightarrow$ weather $\rightarrow$ risk $\rightarrow$ ranking $\rightarrow$ heatmap. |
 
 ---
 
-## 3. Security & Configuration Notes
-- **CORS:** `django-cors-headers` explicitly restricts browser cross-origin access to `CORS_ALLOWED_ORIGINS` (defaulting to `http://localhost:5173` and `http://127.0.0.1:5173` in local development).
-- **Generic Truck Routing Scope (Planned Phases 2–3):** Generic commercial routing profiles (`travelMode=truck` / `transportMode=truck`) honor standard commercial road classifications, while the assessment's `load_weight_lbs` is applied solely to weather/load risk thresholds. Without gross vehicle weight, height, width, length, and axle weight inputs, generic truck routing cannot verify bridge clearances or weight-restricted structures.
+## 3. Security & Provider Scope Notes
+- **CORS:** `django-cors-headers` restricts browser cross-origin access to `CORS_ALLOWED_ORIGINS`.
+- **Generic Truck Routing Limitation:** Generic `travelMode=truck` / `transportMode=truck` routing honors standard commercial truck road classifications, while `load_weight_lbs` is applied solely to weather/load risk rules. Without gross vehicle weight, height, width, length, and axle weight inputs, generic truck routing cannot verify physical bridge clearances or weight-restricted structures.
+- **Required Attributions:** Surfaces `© TomTom`, `© HERE` (when fallback is used), and `Weather data by Open-Meteo.com (CC BY 4.0)`.

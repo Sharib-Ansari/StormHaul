@@ -2,25 +2,25 @@
 
 An intelligent weather-aware truck routing platform built with **React (JavaScript + JSX + Vite)** and **Django 5.2 LTS (Django REST Framework)** that helps truck drivers evaluate route weather risk, load-weight rules, and travel time.
 
-> **Current Implementation Status:** **Phase 1 Complete** (Project Scaffolding, Health Check Endpoint, and Frontend/Backend Connectivity). Core routing, weather, risk, and heatmap modules are scheduled in Phases 2–5.
+> **Current Implementation Status:** **Phase 3 Complete** (Backend Geocoding, TomTom + HERE Truck Routing, Open-Meteo Weather Client, Corridor Heatmap Builder, and REST Endpoints). Interactive MapLibre UI and deployment are scheduled in Phases 4–5.
 
 ---
 
-## Implemented Features (Phase 1)
+## Implemented Features (Phases 1–3)
 
 - **Django 5.2 LTS + DRF Backend (`backend/`):**
-  - Environment-driven configuration using `.env` (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`).
-  - `GET /api/health/` returning runtime version info and non-sensitive provider configuration flags (never exposing raw API keys).
-  - CORS configured via `django-cors-headers` for local React development.
+  - `GET /api/health/` — readiness status and provider configuration flags.
+  - `GET /api/geocode/` — TomTom Search autocomplete proxy with 24h `LocMemCache` (keys stay server-side).
+  - `POST /api/routes/analyze/` — TomTom primary truck routing (`travelMode=truck`, `sectionType=travelMode` validation) + HERE Routing API v8 truck fallback, route deduplication, `10/25/50` mile checkpoints, Open-Meteo multi-coordinate `GET` forecasts (`rain + showers` + separate `snowfall` + interpolated `wind_speed_10m`), exact risk/load rules, `No Travel` / `Unknown` safety gates, and separate `0–48h` corridor heatmap matrix.
 - **React + JavaScript + Vite + Tailwind Frontend (`frontend/`):**
   - Fetch helper (`src/api/client.js`) reading `VITE_API_BASE_URL`.
-  - Live Health Check status view (`src/App.jsx`) displaying Django/Python versions and provider readiness.
+  - Live Health Check status view (`src/App.jsx`) displaying Django/Python versions and provider readiness (map & trip UI coming in Phase 4).
 
 ---
 
 ## Tech Stack
 
-- **Backend:** Python 3.13, Django 5.2 LTS, Django REST Framework, `django-cors-headers`, `python-dotenv`, `pytest`, `pytest-django`
+- **Backend:** Python 3.13, Django 5.2 LTS, Django REST Framework, `httpx`, `django-cors-headers`, `python-dotenv`, `pytest`, `pytest-django`
 - **Frontend:** React 19, JavaScript (JSX), Vite, Tailwind CSS, Vitest, React Testing Library
 
 ---
