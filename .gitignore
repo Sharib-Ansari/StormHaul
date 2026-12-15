@@ -229,3 +229,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local interview and demo preparation
+/docs/DEMO_GUIDE.md
+/docs/INTERVIEW_PREPARATION.md

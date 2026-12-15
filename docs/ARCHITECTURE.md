@@ -1,4 +1,4 @@
-# StormHaul Architecture (Phases 1–4)
+# StormHaul Architecture (Final — Phases 1–5)
 
 ## 1. Architectural Pattern: React SPA + Django Backend-for-Frontend (BFF)
 
@@ -51,6 +51,12 @@ StormHaul separates the user interface (**React + JavaScript + Vite**) from exte
 | `frontend/src/components/SafetyBanner.jsx` & `RouteList.jsx` | Displays `RECOMMENDED`, `NO_SAFE_ROUTE`, `INSUFFICIENT_FORECAST_COVERAGE`, and per-route risk/distance metrics. |
 | `frontend/src/components/StormMap.jsx` & `HeatmapSlider.jsx` | Renders MapLibre GL JS GeoJSON routes, checkpoints/popups, and the `0–48h` corridor heatmap overlay. |
 | `frontend/src/components/CheckpointDrawer.jsx` & `AttributionFooter.jsx` | Scrollable checkpoint table and required CARTO/OSM/TomTom/HERE/Open-Meteo attributions. |
+
+---
+
+## 4. Production & Zero-Budget Deployment Notes
+- **WSGI & Proxy Headers:** `backend/Procfile` runs Gunicorn with `--workers 1` so `LocMemCache` remains consistent on Render's free 512 MB instance. When `DJANGO_DEBUG=False`, `settings.py` sets `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`, `SESSION_COOKIE_SECURE = True`, `CSRF_COOKIE_SECURE = True`, `SECURE_SSL_REDIRECT = False` (Render handles HTTP-to-HTTPS redirection at its edge), and `SECURE_HSTS_SECONDS = 0` initially. Because DRF configures `DEFAULT_AUTHENTICATION_CLASSES = []` (no `SessionAuthentication`), `CSRF_TRUSTED_ORIGINS` is not required for the existing stateless endpoints.
+- **Stale-State & XSS Safety:** `App.jsx` clears previous analysis state on new requests/failures, and `StormMap.jsx` escapes all interpolated popup strings (`&`, `<`, `>`, `"`, `'`) before passing HTML to MapLibre `Popup.setHTML()`.
 
 ---
 

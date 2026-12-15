@@ -136,7 +136,7 @@ export function App() {
 
       <main className="mx-auto grid w-full max-w-7xl flex-1 gap-5 px-4 py-5 sm:px-6 lg:grid-cols-12">
         {/* Left Dispatch Panel */}
-        <aside className="space-y-4 lg:col-span-5 xl:col-span-4">
+        <aside className="min-w-0 space-y-4 lg:col-span-5 xl:col-span-4">
           <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-lg">
             <h2 className="mb-3 text-sm font-semibold text-white">
               Trip Parameters
@@ -178,7 +178,7 @@ export function App() {
         </aside>
 
         {/* Right Map, Heatmap Slider & Checkpoint Inspector */}
-        <section className="space-y-4 lg:col-span-7 xl:col-span-8">
+        <section className="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
           <StormMap
             analysis={analysis}
             selectedRouteId={selectedRouteId}

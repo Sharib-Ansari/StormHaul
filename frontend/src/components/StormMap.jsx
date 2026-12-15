@@ -151,7 +151,8 @@ function escapeHtml(value) {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 export function formatCheckpointPopupHtml(props) {
@@ -508,7 +509,7 @@ export function StormMap({
 
   return (
     <div
-      className="relative h-[460px] w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 lg:h-[540px]"
+      className="relative h-[380px] w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 sm:h-[460px] lg:h-[540px]"
       data-heatmap-render-ms={heatmapRenderMs ?? ""}
     >
       {mapError ? (

@@ -124,3 +124,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Backend-only third-party credentials (read by Phase 3 provider clients).
 TOMTOM_API_KEY = os.getenv("TOMTOM_API_KEY", "")
 HERE_API_KEY = os.getenv("HERE_API_KEY", "")
+
+# Production reverse-proxy and cookie security (when DJANGO_DEBUG is False).
+# Render terminates TLS at its edge proxy and redirects HTTP->HTTPS externally,
+# so SECURE_SSL_REDIRECT stays False and SECURE_HSTS_SECONDS stays 0 initially.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = False
+    SECURE_HSTS_SECONDS = 0
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True

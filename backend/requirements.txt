@@ -3,5 +3,6 @@ djangorestframework>=3.16,<3.19
 django-cors-headers>=4.9,<5.0
 python-dotenv>=1.2,<2.0
 httpx>=0.28,<0.30
+gunicorn>=23.0,<28.0
 pytest>=8.3,<10.0
 pytest-django>=4.11,<5.0
