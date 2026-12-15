@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 
+from django.core.cache import cache
 import httpx
 import pytest
 
@@ -132,3 +133,146 @@ def test_align_weather_preserves_none_values_without_converting_to_zero() -> Non
     aligned = align_weather_to_eta(forecast, datetime(2026, 12, 14, 8, 0, tzinfo=timezone.utc))
     assert aligned["forecast_available"] is True
     assert aligned["showers_in_hr"] is None
+
+
+def test_fetch_open_meteo_deduplicates_coordinates_and_reuses_django_cache() -> None:
+    cache.clear()
+    http_calls: list[list[str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        lats = request.url.params["latitude"].split(",")
+        http_calls.append(lats)
+        item = {
+            "hourly_units": {
+                "wind_speed_10m": "mph",
+                "wind_gusts_10m": "mph",
+                "rain": "inch",
+                "showers": "inch",
+                "snowfall": "inch",
+            },
+            "hourly": {
+                "time": ["2026-12-14T08:00"],
+                "wind_speed_10m": [14.0],
+                "wind_gusts_10m": [20.0],
+                "rain": [0.0],
+                "showers": [0.0],
+                "snowfall": [0.0],
+                "weather_code": [1],
+            },
+        }
+        return httpx.Response(200, json=item if len(lats) == 1 else [item for _ in lats])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    # First two points snap to (41.80, -87.60); third is distinct (42.50, -88.50).
+    coords = [(41.801, -87.601), (41.804, -87.604), (42.50, -88.50)]
+
+    diag1: dict = {}
+    first = fetch_open_meteo_forecasts(
+        coords,
+        forecast_days=3,
+        http_client=client,
+        use_cache=True,
+        diagnostics=diag1,
+    )
+    assert len(first) == 3
+    assert len(http_calls) == 1
+    assert len(http_calls[0]) == 2  # Deduplicated from 3 down to 2 unique points.
+    assert diag1["unique_uncached_coordinates"] == 2
+    assert diag1["cache_hits"] == 0
+
+    diag2: dict = {}
+    second = fetch_open_meteo_forecasts(
+        coords,
+        forecast_days=3,
+        http_client=client,
+        use_cache=True,
+        diagnostics=diag2,
+    )
+    assert len(second) == 3
+    assert len(http_calls) == 1  # Zero extra HTTP requests on second call.
+    assert diag2["cache_hits"] == 2
+    assert diag2["batches_sent"] == 0
+    cache.clear()
+
+
+def test_fetch_open_meteo_retries_429_respecting_retry_after_and_paces_batches() -> None:
+    cache.clear()
+    sleep_calls: list[float] = []
+    attempt_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempt_count
+        attempt_count += 1
+        lats = request.url.params["latitude"].split(",")
+        # Fail the second batch once with HTTP 429 and Retry-After: 2, then succeed.
+        if attempt_count == 2:
+            return httpx.Response(429, headers={"Retry-After": "2"})
+        item = {
+            "hourly_units": {
+                "wind_speed_10m": "mph",
+                "wind_gusts_10m": "mph",
+                "rain": "inch",
+                "showers": "inch",
+                "snowfall": "inch",
+            },
+            "hourly": {
+                "time": ["2026-12-14T08:00"],
+                "wind_speed_10m": [11.0],
+                "wind_gusts_10m": [16.0],
+                "rain": [0.0],
+                "showers": [0.0],
+                "snowfall": [0.0],
+                "weather_code": [2],
+            },
+        }
+        return httpx.Response(200, json=item if len(lats) == 1 else [item for _ in lats])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    coords = [(41.0 + i * 0.01, -87.0) for i in range(41)]
+    diag: dict = {}
+
+    results = fetch_open_meteo_forecasts(
+        coords,
+        forecast_days=3,
+        http_client=client,
+        use_cache=False,
+        request_delay_seconds=0.25,
+        sleep_fn=sleep_calls.append,
+        diagnostics=diag,
+    )
+
+    assert len(results) == 41
+    assert all(r["wind_mph"][0] == 11.0 for r in results)
+    assert sleep_calls == [0.25, 2.0]
+    assert diag["retries_performed"] == 1
+    assert diag["rate_limited"] is False
+
+
+def test_fetch_open_meteo_degrades_gracefully_without_looping_when_429_persists() -> None:
+    http_calls = 0
+    sleep_calls: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal http_calls
+        http_calls += 1
+        # Retry-After > 5s cap must NOT trigger repeated sleep/retry loops.
+        return httpx.Response(429, headers={"Retry-After": "60"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    coords = [(41.0 + i * 0.01, -87.0) for i in range(82)]  # Would be 3 batches normally.
+    diag: dict = {}
+
+    results = fetch_open_meteo_forecasts(
+        coords,
+        forecast_days=3,
+        http_client=client,
+        use_cache=False,
+        sleep_fn=sleep_calls.append,
+        diagnostics=diag,
+    )
+
+    assert http_calls == 1  # Stops immediately after first persistent 429 without hammering.
+    assert sleep_calls == []
+    assert diag["rate_limited"] is True
+    assert len(results) == 82
+    assert all(r["times"] == [] for r in results)

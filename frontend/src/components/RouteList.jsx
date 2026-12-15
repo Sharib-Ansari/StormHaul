@@ -3,8 +3,37 @@ import { formatDuration, formatMiles, formatUtcDateTime } from "../utils/formatt
 import { getRiskStyle } from "../utils/riskColors.js";
 
 /**
- * Displays every returned route card with safety eligibility, Severe/High/Unknown
- * miles, average risk, travel time, and ETA.
+ * Compute proportional mileage distribution segments using actual returned miles.
+ * Keeps Unknown strictly separate from Low and never guesses omitted categories.
+ */
+function buildRiskDistribution(summary) {
+  const totalMiles = Number(summary?.distance_miles || 0);
+  if (totalMiles <= 0) return [];
+
+  const definitions = [
+    { key: "Low", value: summary.low_miles, style: getRiskStyle("Low") },
+    { key: "Moderate", value: summary.moderate_miles, style: getRiskStyle("Moderate") },
+    { key: "High", value: summary.high_miles, style: getRiskStyle("High") },
+    { key: "Severe", value: summary.severe_miles, style: getRiskStyle("Severe") },
+    { key: "No Travel", value: summary.no_travel_miles, style: getRiskStyle("No Travel") },
+    { key: "Unknown", value: summary.unknown_miles, style: getRiskStyle("Unknown") },
+  ];
+
+  return definitions
+    .filter((item) => typeof item.value === "number" && item.value > 0)
+    .map((item) => ({
+      level: item.key,
+      miles: item.value,
+      pct: Math.round((item.value / totalMiles) * 100),
+      barClass: item.style.bar,
+      dotClass: item.style.dot,
+      widthPct: Math.max(3, (item.value / totalMiles) * 100),
+    }));
+}
+
+/**
+ * Displays every returned route card with safety eligibility, Severe/High/No Travel/Unknown
+ * miles, mileage risk breakdown, average risk, travel time, and ETA.
  */
 export function RouteList({
   routes,
@@ -17,18 +46,19 @@ export function RouteList({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
           Evaluated Truck Routes ({routes.length})
         </h2>
-        <span className="text-[11px] text-slate-500">Click to inspect</span>
+        <span className="text-[11px] text-[#94A3B8]/80">Select to inspect</span>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {routes.map((route) => {
           const isRecommended = route.id === recommendedRouteId;
           const isSelected = route.id === selectedRouteId;
           const summary = route.summary;
           const avgStyle = getRiskStyle(summary.average_risk_label);
+          const segments = buildRiskDistribution(summary);
 
           return (
             <button
@@ -36,46 +66,47 @@ export function RouteList({
               type="button"
               onClick={() => onSelectRoute(route.id)}
               aria-pressed={isSelected}
-              className={`w-full rounded-xl border p-3.5 text-left transition ${
+              className={`w-full rounded-2xl border p-4 text-left transition ${
                 isSelected
-                  ? "border-sky-500 bg-slate-800/80 ring-1 ring-sky-500/50"
+                  ? "border-[#38BDF8] bg-[#172438] shadow-lg shadow-[#38BDF8]/10 ring-1 ring-[#38BDF8]/40"
                   : isRecommended
-                    ? "border-emerald-500/40 bg-slate-900 hover:border-emerald-400/70"
-                    : "border-slate-800 bg-slate-900/80 hover:border-slate-700"
+                    ? "border-[#10B981]/50 bg-[#111C2E] hover:border-[#10B981]"
+                    : "border-[#26364A] bg-[#111C2E]/90 hover:border-[#38BDF8]/45 hover:bg-[#172438]/70"
               }`}
             >
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-bold text-slate-300">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 rounded-md border border-[#26364A] bg-[#080F1D] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#F1F5F9]">
                       #{route.rank}
                     </span>
-                    <span className="text-sm font-semibold text-white">
+                    <span className="truncate text-sm font-semibold text-[#F1F5F9]">
                       {route.label}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                    <span className="uppercase">{route.provider}</span>
-                    <span>•</span>
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-[#94A3B8]">
+                    <span className="rounded bg-[#080F1D]/80 px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide text-[#94A3B8]">
+                      {route.provider}
+                    </span>
                     <span>{formatMiles(summary.distance_miles)}</span>
-                    <span>•</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
+                    <span aria-hidden="true">•</span>
+                    <span className="inline-flex items-center gap-1 text-[#F1F5F9]/90">
+                      <Clock className="h-3 w-3 text-[#38BDF8]" />
                       {formatDuration(summary.duration_seconds)}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isRecommended ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/45 bg-[#10B981]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981]">
                         <CheckCircle2 className="h-3 w-3" />
                         Recommended
                       </span>
                     ) : !route.is_safe_eligible ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-500/40 bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-500/45 bg-fuchsia-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-fuchsia-300">
                         {summary.no_travel_miles > 0 ? (
                           <>
                             <AlertOctagon className="h-3 w-3" />
@@ -89,13 +120,13 @@ export function RouteList({
                         )}
                       </span>
                     ) : (
-                      <span className="rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                      <span className="rounded-full border border-[#26364A] bg-[#080F1D]/70 px-2.5 py-0.5 text-[11px] text-[#94A3B8]">
                         Safe Alternative
                       </span>
                     )}
 
                     <span
-                      className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${avgStyle.badge}`}
+                      className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums ${avgStyle.badge}`}
                     >
                       Avg: {summary.average_risk_label} (
                       {summary.average_risk_score !== null
@@ -107,44 +138,83 @@ export function RouteList({
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-4 gap-2 border-t border-slate-800 pt-2.5 text-[11px]">
+              {segments.length > 0 && (
+                <div className="mt-3 space-y-1.5">
+                  <div
+                    className="flex h-2 w-full overflow-hidden rounded-full bg-[#080F1D]"
+                    aria-label="Route mileage risk distribution"
+                  >
+                    {segments.map((seg) => (
+                      <div
+                        key={seg.level}
+                        style={{ width: `${seg.widthPct}%` }}
+                        title={`${seg.level}: ${seg.miles.toFixed(1)} mi (${seg.pct}%)`}
+                        className={`${seg.barClass} transition-all`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#94A3B8]">
+                    {segments.map((seg) => (
+                      <span
+                        key={seg.level}
+                        className="inline-flex items-center gap-1 font-mono tabular-nums"
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${seg.dotClass}`} />
+                        <span>
+                          {seg.level} {seg.pct}%
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#26364A]/80 pt-2.5 text-[11px]">
                 <div>
-                  <span className="block text-slate-500">Severe</span>
+                  <span className="block text-[10px] uppercase tracking-wide text-[#94A3B8]">
+                    Severe
+                  </span>
                   <span
-                    className={`font-semibold ${
-                      summary.severe_miles > 0 ? "text-red-400" : "text-slate-200"
+                    className={`font-mono font-semibold tabular-nums ${
+                      summary.severe_miles > 0 ? "text-red-400" : "text-[#F1F5F9]"
                     }`}
                   >
                     {formatMiles(summary.severe_miles)}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-slate-500">High</span>
+                  <span className="block text-[10px] uppercase tracking-wide text-[#94A3B8]">
+                    High
+                  </span>
                   <span
-                    className={`font-semibold ${
-                      summary.high_miles > 0 ? "text-orange-400" : "text-slate-200"
+                    className={`font-mono font-semibold tabular-nums ${
+                      summary.high_miles > 0 ? "text-orange-400" : "text-[#F1F5F9]"
                     }`}
                   >
                     {formatMiles(summary.high_miles)}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-slate-500">No Travel</span>
+                  <span className="block text-[10px] uppercase tracking-wide text-[#94A3B8]">
+                    No Travel
+                  </span>
                   <span
-                    className={`font-semibold ${
+                    className={`font-mono font-semibold tabular-nums ${
                       summary.no_travel_miles > 0
                         ? "text-fuchsia-400"
-                        : "text-slate-200"
+                        : "text-[#F1F5F9]"
                     }`}
                   >
                     {formatMiles(summary.no_travel_miles)}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-slate-500">Unknown</span>
+                  <span className="block text-[10px] uppercase tracking-wide text-[#94A3B8]">
+                    Unknown
+                  </span>
                   <span
-                    className={`font-semibold ${
-                      summary.unknown_miles > 0 ? "text-amber-300" : "text-slate-200"
+                    className={`font-mono font-semibold tabular-nums ${
+                      summary.unknown_miles > 0 ? "text-amber-300" : "text-[#F1F5F9]"
                     }`}
                   >
                     {formatMiles(summary.unknown_miles)}
@@ -152,8 +222,11 @@ export function RouteList({
                 </div>
               </div>
 
-              <p className="mt-2 text-[11px] text-slate-400">
-                ETA: <span className="text-slate-200">{formatUtcDateTime(summary.eta)}</span>
+              <p className="mt-2.5 flex items-center justify-between text-[11px] text-[#94A3B8]">
+                <span>Estimated Arrival</span>
+                <span className="font-mono tabular-nums text-[#F1F5F9]">
+                  {formatUtcDateTime(summary.eta)}
+                </span>
               </p>
             </button>
           );

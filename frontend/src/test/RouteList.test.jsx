@@ -86,11 +86,51 @@ describe("RouteList and SafetyBanner", () => {
           recommendation_summary: "Missing forecast data across checkpoints.",
           has_no_safe_route: true,
           route_count_notice: "Only 2 verified truck routes found.",
+          weather_notice: "Open-Meteo rate limit was reached while fetching some weather batches.",
         }}
       />,
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent(/Insufficient Forecast Coverage/i);
     expect(screen.getByText(/Only 2 verified truck routes found/i)).toBeInTheDocument();
+    expect(screen.getByText(/Open-Meteo rate limit was reached/i)).toBeInTheDocument();
+  });
+
+  it("displays separate percentage risk distribution keeping Unknown distinct from Low", () => {
+    render(
+      <RouteList
+        routes={[
+          {
+            id: "r1",
+            rank: 1,
+            provider: "tomtom",
+            label: "Route 1 (I-94 W)",
+            is_safe_eligible: false,
+            is_recommended: false,
+            summary: {
+              distance_miles: 100.0,
+              duration_seconds: 7200,
+              eta: "2026-12-14T22:00:00Z",
+              low_miles: 60.0,
+              moderate_miles: 20.0,
+              high_miles: 0.0,
+              severe_miles: 0.0,
+              no_travel_miles: 0.0,
+              unknown_miles: 20.0,
+              average_risk_score: 0.25,
+              average_risk_label: "Low",
+            },
+          },
+        ]}
+        recommendedRouteId={null}
+        selectedRouteId="r1"
+        onSelectRoute={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText(/Route mileage risk distribution/i)).toBeInTheDocument();
+    expect(screen.getByText("Low 60%")).toBeInTheDocument();
+    expect(screen.getByText("Moderate 20%")).toBeInTheDocument();
+    expect(screen.getByText("Unknown 20%")).toBeInTheDocument();
   });
 });

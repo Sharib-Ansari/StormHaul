@@ -94,12 +94,13 @@ def analyze_trip(
     ]
     grid_points = build_corridor_grid(raw_routes)
 
-    # 3. Deduplicate unique coordinates before querying Open-Meteo in 40-point GET batches.
+    # 3. Deduplicate unique coordinates at 0.01° (~1.1 km) resolution and reuse
+    # existing checkpoint coordinates for nearby heatmap corridor cells (<= 0.06°).
     unique_coords: list[tuple[float, float]] = []
     coord_to_index: dict[tuple[float, float], int] = {}
 
     def _register_coord(lat: float, lng: float) -> int:
-        key = (round(lat, 4), round(lng, 4))
+        key = (round(lat, 2), round(lng, 2))
         if key not in coord_to_index:
             coord_to_index[key] = len(unique_coords)
             unique_coords.append(key)
@@ -109,15 +110,36 @@ def analyze_trip(
         [_register_coord(cp["lat"], cp["lng"]) for cp in cps]
         for cps in all_route_checkpoints
     ]
+
+    checkpoint_keys_snapshot = list(unique_coords)
+
+    def _register_heatmap_coord(lat: float, lng: float) -> int:
+        key = (round(lat, 2), round(lng, 2))
+        if key in coord_to_index:
+            return coord_to_index[key]
+        # Reuse nearest checkpoint forecast within ~4 miles (0.06°) before querying Open-Meteo again.
+        best_idx = None
+        best_dist = 0.061
+        for cp_key in checkpoint_keys_snapshot:
+            d = max(abs(cp_key[0] - lat), abs(cp_key[1] - lng))
+            if d < best_dist:
+                best_dist = d
+                best_idx = coord_to_index[cp_key]
+        if best_idx is not None:
+            return best_idx
+        return _register_coord(lat, lng)
+
     grid_coord_indices: list[int] = [
-        _register_coord(lat, lng) for lat, lng in grid_points
+        _register_heatmap_coord(lat, lng) for lat, lng in grid_points
     ]
 
     forecast_days = _compute_required_forecast_days(dep_utc, all_route_checkpoints)
+    weather_diagnostics: dict = {}
     forecasts = fetch_open_meteo_forecasts(
         coordinates=unique_coords,
         forecast_days=forecast_days,
         http_client=http_client,
+        diagnostics=weather_diagnostics,
     )
 
     # 4. Evaluate weather risk at every checkpoint ETA and summarize each route.
@@ -199,6 +221,13 @@ def analyze_trip(
         load_weight_lbs=load_weight_lbs,
     )
 
+    weather_notice = (
+        "Open-Meteo rate limit was reached while fetching some weather batches; "
+        "unaffected checkpoints remain evaluated and unavailable segments are marked Unknown."
+        if weather_diagnostics.get("rate_limited")
+        else None
+    )
+
     return {
         "inputs": {
             "origin": origin,
@@ -211,6 +240,7 @@ def analyze_trip(
         "route_count_notice": routing_result["route_count_notice"],
         "truck_mode_notice": routing_result["truck_mode_notice"],
         "vehicle_restriction_note": routing_result["vehicle_restriction_note"],
+        "weather_notice": weather_notice,
         "recommendation_status": ranking_result["recommendation_status"],
         "recommended_route_id": ranking_result["recommended_route_id"],
         "has_no_safe_route": ranking_result["has_no_safe_route"],

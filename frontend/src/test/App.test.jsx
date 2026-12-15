@@ -309,4 +309,30 @@ describe("App Phase 4 Dispatch Dashboard", () => {
     expect(lastHeatmapPayload.features).toHaveLength(0);
     expect(mockPopupRemove).toHaveBeenCalled();
   });
+
+  it("renders redesigned hero, attribution footer credit, and functional Risk Rules modal", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "ok", django_version: "5.2.20" }),
+    });
+
+    render(<App />);
+
+    expect(screen.getByText(/Plan Smarter\. Drive Safer\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Designed & Developed by Sharib Ansari/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Weather data by Open-Meteo\.com \(CC BY 4\.0\)/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Risk Rules/i })[0]);
+    expect(
+      screen.getByRole("dialog", { name: /StormHaul Risk Engine & Ranking Rules/i }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Close risk rules/i }));
+    expect(
+      screen.queryByRole("dialog", { name: /StormHaul Risk Engine & Ranking Rules/i }),
+    ).not.toBeInTheDocument();
+  });
 });

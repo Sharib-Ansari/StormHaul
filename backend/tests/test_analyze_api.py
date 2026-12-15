@@ -238,3 +238,48 @@ def test_analyze_trip_marks_missing_showers_as_unknown_and_withholds_recommendat
     assert result["has_insufficient_forecast_coverage"] is True
     assert result["routes"][0]["summary"]["unknown_miles"] > 0
     assert result["routes"][0]["summary"]["no_travel_miles"] == 0.0
+
+
+def test_analyze_trip_handles_open_meteo_429_by_marking_unknown_and_withholding_recommendation() -> None:
+    dep = datetime(2026, 12, 14, 8, 0, tzinfo=timezone.utc)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "tomtom.com" in request.url.host:
+            return httpx.Response(
+                200,
+                json={
+                    "routes": [
+                        {
+                            "summary": {"lengthInMeters": 80467, "travelTimeInSeconds": 3600},
+                            "legs": [
+                                {
+                                    "points": [
+                                        {"latitude": 41.0, "longitude": -88.0},
+                                        {"latitude": 41.0, "longitude": -89.0},
+                                    ]
+                                }
+                            ],
+                            "sections": [{"sectionType": "TRAVEL_MODE", "travelMode": "truck"}],
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(429, headers={"Retry-After": "60"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with override_settings(TOMTOM_API_KEY="tt-key", HERE_API_KEY=""):
+        result = analyze_trip(
+            origin={"label": "Origin", "lat": 41.0, "lng": -88.0},
+            destination={"label": "Dest", "lat": 41.0, "lng": -89.0},
+            departure_time=dep,
+            load_weight_lbs=40000,
+            checkpoint_interval_miles=25,
+            http_client=client,
+        )
+
+    assert result["recommendation_status"] == "INSUFFICIENT_FORECAST_COVERAGE"
+    assert result["recommended_route_id"] is None
+    assert result["has_insufficient_forecast_coverage"] is True
+    assert result["routes"][0]["is_safe_eligible"] is False
+    assert result["routes"][0]["summary"]["unknown_miles"] > 0
+    assert "rate limit" in (result.get("weather_notice") or "").lower()

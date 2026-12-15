@@ -138,12 +138,12 @@ export function LocationInput({
 
   return (
     <div ref={containerRef} className="relative">
-      <div className="mb-1 flex items-center justify-between">
-        <label htmlFor={id} className="text-xs font-medium text-slate-300">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-xs font-medium text-[#F1F5F9]">
           {label}
         </label>
         {isVerifiedCoords && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-2 py-0.5 text-[10px] font-medium text-[#10B981]">
             <CheckCircle2 className="h-3 w-3" />
             Verified
           </span>
@@ -151,7 +151,7 @@ export function LocationInput({
       </div>
 
       <div className="relative">
-        <MapPin className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+        <MapPin className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#38BDF8]/80" />
         <input
           id={id}
           type="text"
@@ -163,16 +163,16 @@ export function LocationInput({
           placeholder={placeholder}
           autoComplete="off"
           aria-invalid={Boolean(error)}
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pr-8 pl-9 text-sm text-slate-100 placeholder-slate-500 transition focus:border-sky-500 focus:outline-none"
+          className="w-full rounded-xl border border-[#26364A] bg-[#172438] py-2 pr-9 pl-9 text-sm text-[#F1F5F9] placeholder-[#94A3B8]/60 transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/20 focus:outline-none"
         />
         {isSearching && (
-          <Loader2 className="absolute top-2.5 right-2.5 h-4 w-4 animate-spin text-sky-400" />
+          <Loader2 className="absolute top-2.5 right-3 h-4 w-4 animate-spin text-[#38BDF8]" />
         )}
       </div>
 
-      {error && <p className="mt-1 text-xs text-rose-400">{error}</p>}
+      {error && <p className="mt-1.5 text-xs text-rose-400">{error}</p>}
       {!error && searchError && (
-        <p className="mt-1 text-xs text-amber-400">
+        <p className="mt-1.5 text-xs text-amber-400">
           Autocomplete note: {searchError} (you can still submit place text)
         </p>
       )}
@@ -181,7 +181,7 @@ export function LocationInput({
         <ul
           role="listbox"
           aria-label={`${label} suggestions`}
-          className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 py-1 shadow-xl"
+          className="absolute z-30 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-[#26364A] bg-[#111C2E] py-1 shadow-2xl shadow-black/60"
         >
           {suggestions.map((item, idx) => {
             const displayLabel = formatSuggestionLabel(item);
@@ -190,14 +190,14 @@ export function LocationInput({
                 <button
                   type="button"
                   onClick={() => handleSelect(item)}
-                  className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs text-slate-200 transition hover:bg-slate-800"
+                  className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs text-[#F1F5F9] transition hover:bg-[#172438]"
                 >
                   <span className="flex items-start gap-2">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
-                    <span>{displayLabel}</span>
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
+                    <span className="leading-snug">{displayLabel}</span>
                   </span>
                   {item.country && (
-                    <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                    <span className="shrink-0 rounded-md border border-[#26364A] bg-[#080F1D] px-1.5 py-0.5 font-mono text-[10px] text-[#94A3B8]">
                       {item.country}
                     </span>
                   )}

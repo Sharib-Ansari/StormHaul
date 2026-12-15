@@ -87,6 +87,7 @@ export function TripForm({ onAnalyze, isLoading }) {
 
   function handleSubmit(event) {
     event.preventDefault();
+    if (isLoading) return;
     const departureIso = validateForm();
     if (!departureIso) return;
 
@@ -102,7 +103,7 @@ export function TripForm({ onAnalyze, isLoading }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <div className="space-y-2">
+      <div className="space-y-2.5 rounded-xl border border-[#26364A]/80 bg-[#080F1D]/60 p-3">
         <LocationInput
           id="origin-input"
           label="Origin"
@@ -115,13 +116,14 @@ export function TripForm({ onAnalyze, isLoading }) {
           error={errors.origin}
         />
 
-        <div className="flex justify-end">
+        <div className="relative flex items-center justify-center py-0.5">
+          <div className="h-px w-full bg-[#26364A]/70" aria-hidden="true" />
           <button
             type="button"
             onClick={handleSwapLocations}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] text-slate-300 transition hover:border-slate-600 hover:text-white"
+            className="absolute inline-flex items-center gap-1 rounded-full border border-[#26364A] bg-[#172438] px-2.5 py-1 text-[11px] font-medium text-[#94A3B8] shadow-sm transition hover:border-[#38BDF8]/60 hover:text-[#F1F5F9]"
           >
-            <ArrowUpDown className="h-3 w-3" />
+            <ArrowUpDown className="h-3 w-3 text-[#38BDF8]" />
             Swap
           </button>
         </div>
@@ -143,7 +145,7 @@ export function TripForm({ onAnalyze, isLoading }) {
         <div>
           <label
             htmlFor="departure-input"
-            className="mb-1 block text-xs font-medium text-slate-300"
+            className="mb-1.5 block text-xs font-medium text-[#F1F5F9]"
           >
             Departure (Local Time)
           </label>
@@ -156,20 +158,20 @@ export function TripForm({ onAnalyze, isLoading }) {
               setErrors((prev) => ({ ...prev, departureTime: null }));
             }}
             aria-invalid={Boolean(errors.departureTime)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+            className="w-full rounded-xl border border-[#26364A] bg-[#172438] px-3 py-2 font-mono text-xs tabular-nums text-[#F1F5F9] transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/20 focus:outline-none"
           />
           {errors.departureTime && (
-            <p className="mt-1 text-xs text-rose-400">{errors.departureTime}</p>
+            <p className="mt-1.5 text-xs text-rose-400">{errors.departureTime}</p>
           )}
         </div>
 
         <div>
           <label
             htmlFor="load-weight-input"
-            className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-300"
+            className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#F1F5F9]"
           >
-            <Scale className="h-3.5 w-3.5 text-slate-400" />
-            Cargo Load Weight (lbs)
+            <Scale className="h-3.5 w-3.5 text-[#38BDF8]" />
+            <span>Cargo Load Weight (lbs)</span>
           </label>
           <input
             id="load-weight-input"
@@ -184,8 +186,11 @@ export function TripForm({ onAnalyze, isLoading }) {
             }}
             placeholder="e.g. 42000"
             aria-invalid={Boolean(errors.loadWeight)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+            className="w-full rounded-xl border border-[#26364A] bg-[#172438] px-3 py-2 font-mono text-sm tabular-nums text-[#F1F5F9] transition focus:border-[#38BDF8] focus:ring-2 focus:ring-[#38BDF8]/20 focus:outline-none"
           />
+          <p className="mt-1 text-[10px] text-[#94A3B8]">
+            Wind rules escalate at &gt;30,000 &amp; &gt;40,000 lbs
+          </p>
           {errors.loadWeight && (
             <p className="mt-1 text-xs text-rose-400">{errors.loadWeight}</p>
           )}
@@ -193,13 +198,18 @@ export function TripForm({ onAnalyze, isLoading }) {
       </div>
 
       <div>
-        <span className="mb-1.5 block text-xs font-medium text-slate-300">
-          Checkpoint Sampling Interval
-        </span>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-xs font-medium text-[#F1F5F9]">
+            Checkpoint Sampling Interval
+          </span>
+          <span className="font-mono text-[10px] text-[#94A3B8]">
+            ETA Weather Grid
+          </span>
+        </div>
         <div
           role="group"
           aria-label="Checkpoint sampling interval"
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#26364A] bg-[#080F1D]/70 p-1"
         >
           {INTERVAL_OPTIONS.map((miles) => {
             const active = intervalMiles === miles;
@@ -209,10 +219,10 @@ export function TripForm({ onAnalyze, isLoading }) {
                 type="button"
                 onClick={() => setIntervalMiles(miles)}
                 aria-pressed={active}
-                className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                className={`rounded-lg px-2.5 py-2 font-mono text-xs font-semibold transition ${
                   active
-                    ? "border-sky-500 bg-sky-500/20 text-sky-300"
-                    : "border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                    ? "border border-[#38BDF8]/50 bg-[#172438] text-[#38BDF8] shadow-sm"
+                    : "border border-transparent text-[#94A3B8] hover:text-[#F1F5F9]"
                 }`}
               >
                 Every {miles} mi
@@ -225,7 +235,7 @@ export function TripForm({ onAnalyze, isLoading }) {
       <button
         type="submit"
         disabled={isLoading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#38BDF8] px-4 py-2.5 text-sm font-semibold text-[#080F1D] shadow-lg shadow-[#38BDF8]/15 transition hover:bg-sky-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isLoading ? (
           <>

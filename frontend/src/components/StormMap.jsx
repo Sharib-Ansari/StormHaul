@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Loader2, LocateFixed } from "lucide-react";
 import {
   LngLatBounds,
   Map as MapLibreMap,
@@ -49,9 +50,9 @@ export function getMapStyleConfig() {
           type: "raster",
           source: "osm",
           paint: {
-            "raster-brightness-max": 0.42,
-            "raster-saturation": -0.75,
-            "raster-contrast": 0.15,
+            "raster-brightness-max": 0.38,
+            "raster-saturation": -0.82,
+            "raster-contrast": 0.22,
           },
         },
       ],
@@ -173,24 +174,24 @@ export function formatCheckpointPopupHtml(props) {
       : "N/A";
 
   return `
-    <div style="font-family: system-ui, sans-serif; min-width: 210px; font-size: 12px; line-height: 1.45;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-        <strong style="color:#ffffff;">Mile ${escapeHtml(formatMiles(props.mile_marker))}</strong>
-        <span style="background:${color}22; color:${color}; border:1px solid ${color}66; padding:1px 6px; border-radius:999px; font-weight:600; font-size:11px;">
+    <div style="font-family: Inter, system-ui, sans-serif; min-width: 224px; font-size: 12px; line-height: 1.45;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; padding-bottom:6px; border-bottom:1px solid #26364A;">
+        <strong style="color:#F1F5F9; font-family: 'JetBrains Mono', ui-monospace, monospace;">Mile ${escapeHtml(formatMiles(props.mile_marker))}</strong>
+        <span style="background:${color}22; color:${color}; border:1px solid ${color}66; padding:2px 7px; border-radius:999px; font-weight:600; font-size:11px;">
           ${escapeHtml(level)}
         </span>
       </div>
-      <div style="color:#94a3b8; font-size:11px; margin-bottom:6px;">${escapeHtml(props.routeLabel)}</div>
-      <div style="display:grid; gap:3px; color:#e2e8f0;">
-        <div><span style="color:#94a3b8;">ETA:</span> ${escapeHtml(formatUtcDateTime(props.eta))}</div>
-        <div><span style="color:#94a3b8;">Wind:</span> ${escapeHtml(wind)}${escapeHtml(gusts)}</div>
-        <div><span style="color:#94a3b8;">Rain (rain+showers):</span> ${escapeHtml(rain)}</div>
-        <div><span style="color:#94a3b8;">Snow:</span> ${escapeHtml(snow)}</div>
-        <div><span style="color:#94a3b8;">Factor:</span> ${escapeHtml(props.dominant_factor || "none")}</div>
+      <div style="color:#94A3B8; font-size:11px; margin-bottom:7px;">${escapeHtml(props.routeLabel)}</div>
+      <div style="display:grid; gap:4px; color:#F1F5F9; font-size:11px;">
+        <div style="display:flex; justify-content:space-between; gap:10px;"><span style="color:#94A3B8;">ETA</span> <span style="font-family:'JetBrains Mono', ui-monospace, monospace;">${escapeHtml(formatUtcDateTime(props.eta))}</span></div>
+        <div style="display:flex; justify-content:space-between; gap:10px;"><span style="color:#94A3B8;">Wind</span> <span style="font-family:'JetBrains Mono', ui-monospace, monospace;">${escapeHtml(wind)}${escapeHtml(gusts)}</span></div>
+        <div style="display:flex; justify-content:space-between; gap:10px;"><span style="color:#94A3B8;">Rain (rain+showers)</span> <span style="font-family:'JetBrains Mono', ui-monospace, monospace;">${escapeHtml(rain)}</span></div>
+        <div style="display:flex; justify-content:space-between; gap:10px;"><span style="color:#94A3B8;">Snow</span> <span style="font-family:'JetBrains Mono', ui-monospace, monospace;">${escapeHtml(snow)}</span></div>
+        <div style="display:flex; justify-content:space-between; gap:10px;"><span style="color:#94A3B8;">Dominant Factor</span> <span style="font-family:'JetBrains Mono', ui-monospace, monospace;">${escapeHtml(props.dominant_factor || "none")}</span></div>
       </div>
       ${
         props.load_rule_applied
-          ? `<div style="margin-top:6px; padding:3px 6px; border-radius:6px; background:#ef444422; color:#fca5a5; font-size:11px; font-weight:600;">Cargo weight escalation applied</div>`
+          ? `<div style="margin-top:8px; padding:4px 8px; border-radius:8px; border:1px solid #ef444455; background:#ef444422; color:#fca5a5; font-size:11px; font-weight:600;">Cargo weight escalation applied</div>`
           : ""
       }
     </div>
@@ -203,6 +204,7 @@ export function formatCheckpointPopupHtml(props) {
  */
 export function StormMap({
   analysis,
+  isAnalyzing = false,
   selectedRouteId,
   sliderHour,
   focusedCheckpoint,
@@ -300,15 +302,29 @@ export function StormMap({
             "case",
             ["==", ["get", "isSafeEligible"], false],
             "#e879f9",
-            "#94a3b8",
+            "#64748b",
           ],
-          "line-width": 3,
-          "line-opacity": 0.72,
-          "line-dasharray": [2, 1.5],
+          "line-width": 3.25,
+          "line-opacity": 0.78,
+          "line-dasharray": [2.2, 1.6],
         },
       });
 
-      // 4. Selected / recommended route highlighted on top
+      // 4a. High-contrast casing under the selected/recommended route so it pops over overlapping alternatives
+      map.addLayer({
+        id: "routes-selected-casing-layer",
+        type: "line",
+        source: "routes-source",
+        filter: ["==", ["get", "isSelected"], true],
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": "#080f1d",
+          "line-width": 9.5,
+          "line-opacity": 0.92,
+        },
+      });
+
+      // 4b. Selected / recommended route highlighted clearly on top
       map.addLayer({
         id: "routes-selected-layer",
         type: "line",
@@ -325,7 +341,7 @@ export function StormMap({
             "#38bdf8",
           ],
           "line-width": 5.5,
-          "line-opacity": 0.95,
+          "line-opacity": 0.98,
         },
       });
 
@@ -335,9 +351,9 @@ export function StormMap({
         type: "circle",
         source: "checkpoints-source",
         paint: {
-          "circle-radius": 6.5,
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#020617",
+          "circle-radius": 7,
+          "circle-stroke-width": 2.25,
+          "circle-stroke-color": "#080f1d",
           "circle-color": [
             "match",
             ["get", "risk_level"],
@@ -507,9 +523,25 @@ export function StormMap({
     map.easeTo({ center: coords, duration: 400 });
   }, [focusedCheckpoint, analysis, selectedRouteId, mapReady]);
 
+  function handleRecenterRoutes() {
+    const map = mapRef.current;
+    if (!map || !mapReady || !analysis?.routes?.length) return;
+    const bounds = new LngLatBounds();
+    let hasCoords = false;
+    for (const route of analysis.routes) {
+      for (const coord of route.geometry?.coordinates || []) {
+        bounds.extend(coord);
+        hasCoords = true;
+      }
+    }
+    if (hasCoords) {
+      map.fitBounds(bounds, { padding: 55, duration: 500, maxZoom: 11 });
+    }
+  }
+
   return (
     <div
-      className="relative h-[380px] w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 sm:h-[460px] lg:h-[540px]"
+      className="relative h-[340px] w-full overflow-hidden rounded-2xl border border-[#26364A] bg-[#080F1D] shadow-2xl shadow-black/40 sm:h-[460px] lg:h-[540px]"
       data-heatmap-render-ms={heatmapRenderMs ?? ""}
     >
       {mapError ? (
@@ -523,15 +555,15 @@ export function StormMap({
         <div ref={containerRef} className="h-full w-full" />
       )}
 
-      {/* Compact risk legend overlay */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap gap-1.5 rounded-lg border border-slate-800 bg-slate-950/85 px-2.5 py-1.5 backdrop-blur">
+      {/* Compact glassmorphic risk legend overlay */}
+      <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-3.75rem)] flex-wrap gap-x-2.5 gap-y-1 rounded-xl border border-[#26364A]/90 bg-[#111C2E]/85 px-3 py-1.5 shadow-lg backdrop-blur-md">
         {RISK_LEGEND_ITEMS.map((item) => (
           <span
             key={item.level}
-            className="inline-flex items-center gap-1 text-[11px] text-slate-200"
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#F1F5F9]"
           >
             <span
-              className="inline-block h-2.5 w-2.5 rounded-full"
+              className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-black/40"
               style={{ backgroundColor: item.color }}
             />
             {item.level}
@@ -539,9 +571,35 @@ export function StormMap({
         ))}
       </div>
 
+      {/* Corridor analysis loading overlay */}
+      {isAnalyzing && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-[#080F1D]/75 backdrop-blur-xs"
+        >
+          <Loader2 className="h-7 w-7 animate-spin text-[#38BDF8]" />
+          <p className="text-xs font-semibold tracking-wide text-[#F1F5F9]">
+            Analyzing Truck Corridors &amp; Forecast Checkpoints...
+          </p>
+        </div>
+      )}
+
+      {/* Floating recenter button when routes are loaded */}
+      {analysis?.routes?.length > 0 && !mapError && (
+        <button
+          type="button"
+          onClick={handleRecenterRoutes}
+          className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-xl border border-[#26364A] bg-[#111C2E]/90 px-2.5 py-1.5 text-[11px] font-medium text-[#F1F5F9] shadow-lg backdrop-blur-md transition hover:border-[#38BDF8]/60 hover:text-[#38BDF8]"
+        >
+          <LocateFixed className="h-3.5 w-3.5 text-[#38BDF8]" />
+          <span>Fit Routes</span>
+        </button>
+      )}
+
       {/* Basemap mode notice when VITE_CARTO_API_KEY is unset */}
       {!isCarto && (
-        <div className="pointer-events-none absolute right-3 bottom-3 z-10 rounded-md border border-slate-700 bg-slate-950/85 px-2 py-1 text-[10px] text-slate-400">
+        <div className="pointer-events-none absolute right-3 bottom-3 z-10 hidden rounded-lg border border-[#26364A] bg-[#111C2E]/85 px-2.5 py-1 text-[10px] text-[#94A3B8] backdrop-blur-md sm:block">
           OSM Dark Fallback (set VITE_CARTO_API_KEY for CARTO Dark Matter)
         </div>
       )}
