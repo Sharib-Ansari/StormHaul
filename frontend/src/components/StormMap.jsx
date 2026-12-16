@@ -14,8 +14,20 @@ import { RISK_COLORS, RISK_LEGEND_ITEMS } from "../utils/riskColors.js";
 import { formatMiles, formatUtcDateTime } from "../utils/formatters.js";
 
 const CARTO_API_KEY = (import.meta.env.VITE_CARTO_API_KEY || "").trim();
-const DEFAULT_CENTER = [-95.5, 39.5];
-const DEFAULT_ZOOM = 3.6;
+export const DEFAULT_CENTER = [78.9629, 20.5937];
+export const DEFAULT_ZOOM = 3;
+
+export function getInitialMapOptions(container, style) {
+  return {
+    container,
+    style,
+    center: DEFAULT_CENTER,
+    zoom: DEFAULT_ZOOM,
+    renderWorldCopies: false,
+    cooperativeGestures: true,
+    attributionControl: false,
+  };
+}
 
 /**
  * Return either the official CARTO Dark Matter vector style (when VITE_CARTO_API_KEY
@@ -224,17 +236,11 @@ export function StormMap({
   }, [onSelectRoute]);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || mapRef.current) return;
 
     let map;
     try {
-      map = new MapLibreMap({
-        container: containerRef.current,
-        style,
-        center: DEFAULT_CENTER,
-        zoom: DEFAULT_ZOOM,
-        attributionControl: false,
-      });
+      map = new MapLibreMap(getInitialMapOptions(containerRef.current, style));
       map.addControl(new NavigationControl(), "top-right");
       mapRef.current = map;
     } catch (err) {

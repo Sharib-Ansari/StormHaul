@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_CENTER,
+  DEFAULT_ZOOM,
   buildCheckpointsGeoJson,
   buildHeatmapGeoJson,
   buildRoutesGeoJson,
   formatCheckpointPopupHtml,
+  getInitialMapOptions,
 } from "../components/StormMap.jsx";
 
 describe("StormMap GeoJSON & Popup helpers", () => {
+  it("disables horizontal world wrapping and uses balanced initial camera", () => {
+    const fakeContainer = { id: "map" };
+    const fakeStyle = { version: 8 };
+    const options = getInitialMapOptions(fakeContainer, fakeStyle);
+
+    expect(options.renderWorldCopies).toBe(false);
+    expect(options.cooperativeGestures).toBe(true);
+    expect(options.center).toEqual([78.9629, 20.5937]);
+    expect(options.zoom).toBe(3);
+    expect(DEFAULT_CENTER).toEqual([78.9629, 20.5937]);
+    expect(DEFAULT_ZOOM).toBe(3);
+  });
   it("separates Unknown heatmap cells from Low (0.00) cells", () => {
     const heatmap = {
       points: [

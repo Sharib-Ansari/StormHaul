@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mockSourceSetData = {};
 const mockPopupRemove = vi.fn();
+const mockMapInitOptions = [];
+const mockMapRemove = vi.fn();
 
 vi.mock("maplibre-gl", () => {
   class MockPopup {
@@ -16,6 +18,9 @@ vi.mock("maplibre-gl", () => {
   }
   class MockNavigationControl {}
   class MockMap {
+    constructor(options) {
+      mockMapInitOptions.push(options);
+    }
     on(event, cbOrLayer) {
       if (event === "load" && typeof cbOrLayer === "function") {
         cbOrLayer();
@@ -37,7 +42,7 @@ vi.mock("maplibre-gl", () => {
     fitBounds() {}
     easeTo() {}
     getCanvas() { return { style: {} }; }
-    remove() {}
+    remove() { mockMapRemove(); }
   }
   return {
     Map: MockMap,
@@ -334,5 +339,24 @@ describe("App Phase 4 Dispatch Dashboard", () => {
     expect(
       screen.queryByRole("dialog", { name: /StormHaul Risk Engine & Ranking Rules/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("initializes a single MapLibre instance with renderWorldCopies disabled and cleans up on unmount", async () => {
+    mockMapInitOptions.length = 0;
+    mockMapRemove.mockClear();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: "ok", django_version: "5.2.20" }),
+    });
+
+    const { unmount } = render(<App />);
+
+    expect(mockMapInitOptions).toHaveLength(1);
+    expect(mockMapInitOptions[0].renderWorldCopies).toBe(false);
+    expect(mockMapInitOptions[0].center).toEqual([78.9629, 20.5937]);
+    expect(mockMapInitOptions[0].zoom).toBe(3);
+
+    unmount();
+    expect(mockMapRemove).toHaveBeenCalledTimes(1);
   });
 });
